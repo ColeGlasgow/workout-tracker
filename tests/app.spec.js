@@ -25,7 +25,8 @@ async function open(page, { time = WED, store = {}, install = false } = {}) {
 }
 const day = (page, n) => page.locator('.dy').nth(n).click();
 const back = page => page.locator('.wb').click();
-const tab = (page, n) => page.locator('.ni').nth(n).click();  // 0 Train, 1 Dashboard, 2 Profile
+const TAB = ['Train', 'Dashboard', 'Profile', 'Calendar'];
+const tab = (page, n) => page.locator('.ni', { hasText: TAB[n] }).click();
 const row = (page, lift, set) => page.locator(`#r_${lift.replace(/\W/g, '')}_${set}`);
 const saved = page => page.evaluate(() => JSON.parse(localStorage.getItem('rf5') || '{}'));
 async function log(page, lift, set, lb, reps) {
@@ -42,8 +43,10 @@ const lastWeek = { rf5w: '1', rf5: Object.fromEntries([10, 10, 11, 10].map((r, i
 const bench = { rf5c: '1', rf5: Object.fromEntries([[0, 205, '09-06'], [1, 210, '09-13'], [2, 215, '09-20'], [3, 220, '09-27'], [7, 185, '10-04'], [8, 230, '10-11']]
   .map(([w, lb, d]) => [`${w}.push.Barbell Bench Press.0`, { w: String(lb), r: '5', d: true, t: at('2026-' + d) }])) };
 
-test('every screen loads without errors, sideways scrolling or clipped cards', async ({ page }) => {
-  const errors = await open(page, { store: lastWeek });  // saved sets, so the add-weight cue shows too
+// A Wednesday in cycle 2, and one in cycle 3 (its lifts start 2027-01-19)
+for (const time of [WED, '2027-01-20T06:10:00'])
+test(`every screen loads without errors, sideways scrolling or clipped cards · ${time.slice(0, 10)}`, async ({ page }) => {
+  const errors = await open(page, { time, store: lastWeek });  // saved sets, so the add-weight cue shows too
   // nothing may be wider than the screen, and nothing inside a lift's card may overflow it
   const fits = async () => expect(await page.evaluate(() =>
     [document.documentElement, document.querySelector('.v.on'), ...document.querySelectorAll('.v.on .ex, .v.on .exh, .v.on .exa')]
@@ -55,7 +58,7 @@ test('every screen loads without errors, sideways scrolling or clipped cards', a
     await fits();
     await back(page);
   }
-  for (const n of [1, 2]) { await tab(page, n); await fits() }
+  for (const n of [1, 2, 3]) { await tab(page, n); await fits() }
   expect(errors).toEqual([]);
 });
 
@@ -81,8 +84,8 @@ test('typing alone never logs a set; tapping the circle logs the target', async 
   await r.locator('.sc').click();
   await expect(r).toHaveClass(/\bdn\b/);
   await expect(lb).toHaveValue('65');  // last week's best 60×11 is past the top of 6-10, so up a step
-  await expect(reps).toHaveValue('9');
-  expect((await saved(page))['1.push.Incline DB Press.0']).toMatchObject({ w: '65', r: '9', d: true });
+  await expect(reps).toHaveValue('8');  // the top target is 9; set 1 was a rep under the best set last week, so it aims a rep lower
+  expect((await saved(page))['1.push.Incline DB Press.0']).toMatchObject({ w: '65', r: '8', d: true });
 });
 
 test('a filled-in row logs itself once you leave the box', async ({ page }) => {
@@ -106,34 +109,40 @@ test('a filled-in row logs itself once you leave the box', async ({ page }) => {
 test('targets come from last time’s best set, one rep better', async ({ page }) => {
   const set = (lift, i, w, r) => [`0.${lift}.${i}`, { w, r, d: true }];
   await open(page, { store: { rf5w: '1', rf5: Object.fromEntries([
-    set('push.Incline DB Press', 0, '60', '10'),   // best: 60 would be 11, past the top → 65 × 8 on every set
-    set('push.Incline DB Press', 1, '60', '8'),
+    set('push.Incline DB Press', 0, '60', '10'),   // best: 60 would be 11, past the top → 65 × 8
+    set('push.Incline DB Press', 1, '60', '8'),    // two reps down on set 2 last time → set 2 on aim two lower: 65 × 6
     set('push.Incline DB Press', 2, '60', '135'),  // a weight typed into the reps box: ignored
     set('push.Seated Cable Row', 0, '100', '9'),   // in range → same weight, one more rep
     set('push.Lateral Raises', 0, '20', '20'),     // top of 12-20 → 25; Epley says 11 but a step up starts at 12
-    set('push.Cable Flyes (Low→High)', 0, '150', '6'),  // under the bottom of 10-15 → 140 × 10
+    set('push.Machine Chest Press', 0, '150', '6'),  // under the bottom of 10-15 → 140 × 10
     set('pull.Weighted Pull-Ups', 0, '25', '10'),  // 197 lb bodyweight + 25 → +30 × 10
-    set('pull.Dips', 0, '', '12')]) } });           // bodyweight: one more rep
+    set('legs.Smith Squat', 0, '235', '12'),       // the work-gym Smith loads in 10s → 245, not 240
+    set('pull.Dips', 0, '', '12'),                 // bodyweight: one more rep
+    set('pull.Dips', 1, '', '10')]) } });
   const want = async (lift, i, lb, reps) => {
     const [w, r] = [0, 1].map(n => row(page, lift, i).locator('input').nth(n));
     await expect(w).toHaveAttribute('placeholder', lb);
     await expect(r).toHaveAttribute('placeholder', reps);
   };
   await day(page, DAY.tue);
-  for (const i of [0, 1, 2, 3]) await want('Incline DB Press', i, '65', '8');
+  for (const [i, reps] of [[0, '8'], [1, '6'], [2, '6'], [3, '6']]) await want('Incline DB Press', i, '65', reps);
   await expect(page.locator('#p_InclineDBPress_0')).toHaveText('prev 60 × 10 · target 65 × 8 (+5 lb)');
-  await expect(page.locator('#p_InclineDBPress_2')).toHaveText('target 65 × 8 (+5 lb)');
+  await expect(page.locator('#p_InclineDBPress_2')).toHaveText('target 65 × 6 (+5 lb)');
   await want('Seated Cable Row', 0, '100', '10');
   await want('Lateral Raises', 0, '25', '12');
-  await want('Cable Flyes (Low→High)', 0, '140', '10');
+  await want('Machine Chest Press', 0, '140', '10');
   await want('Weighted Pull-Ups', 0, '30', '10');
   await back(page);
   await day(page, DAY.thu);
   await want('Dips', 0, 'BW', '13');
+  await want('Dips', 1, 'BW', '11');
+  await back(page);
+  await day(page, DAY.wed);
+  await want('Smith Squat', 0, '245', '11');
 });
 
 test('targets follow the sets you just did', async ({ page }) => {
-  await open(page, { store: lastWeek });  // W1 best 60 × 11 → W2 target 65 × 9 on every set
+  await open(page, { store: lastWeek });  // W1 best 60 × 11 → W2 top target 65 × 9
   await day(page, DAY.tue);
   const want = async (i, lb, reps) => {
     await expect(row(page, 'Incline DB Press', i).locator('input').nth(0)).toHaveAttribute('placeholder', lb);
@@ -235,6 +244,17 @@ test('a swap lasts one week and logs under its own name', async ({ page }) => {
   await expect(page.locator('#e_SeatedLegCurl')).toBeVisible();
 });
 
+test('Thursday’s triceps lift is the overhead cable extension; the week logged as pushdowns keeps them', async ({ page }) => {
+  await open(page, { store: { rf5c: '1', rf5w: '1' } });  // week 9
+  await day(page, DAY.thu);
+  await expect(page.locator('#e_TricepsPushdown .exn')).toHaveText('Triceps Pushdown');
+  await back(page);
+  await page.locator('.si').nth(2).click();
+  await day(page, DAY.thu);
+  await expect(page.locator('#e_OverheadCableExtension .exn')).toHaveText('Overhead Cable Extension');
+  await expect(page.locator('#e_OverheadCableExtension .swl button').nth(1)).toHaveText('Triceps Pushdown');
+});
+
 test('Full Body shares history with the weekend days', async ({ page }) => {
   await open(page, { time: SAT });
   await day(page, DAY.fullBody);
@@ -270,6 +290,20 @@ test('progress history scores each session and leaves deloads out of the trend',
   await expect(rows.nth(1)).toContainText('Oct 4 · DL');
 });
 
+test('the estimated max holds through a lighter day and scores pull-ups on added weight alone', async ({ page }) => {
+  const s = (w, lift, lb, r, d) => [`${w}.${lift}.0`, { w: String(lb), r: String(r), d: true, t: at('2026-' + d) }];
+  await open(page, { store: { rf5w: '3', rf5h: { '2026-09-01': { weight: 200 } }, rf5: Object.fromEntries([
+    s(0, 'push.Barbell Bench Press', 225, 6, '09-06'),   // 270
+    s(1, 'push.Barbell Bench Press', 230, 5, '09-13'),   // 268: more weight, one rep fewer
+    s(2, 'push.Barbell Bench Press', 205, 5, '09-20'),   // 239: a bad day
+    s(0, 'pull.Weighted Pull-Ups', 40, 10, '09-08')]) } });  // +40 × 10 → 53, bodyweight left out
+  await tab(page, 1);
+  const lift = nm => page.locator('.lp', { hasText: nm });
+  await expect(lift('Barbell Bench Press').locator('.lpv')).toHaveText(/^270/);
+  await expect(lift('Barbell Bench Press')).not.toContainText('−');
+  await expect(lift('Weighted Pull-Ups').locator('.lpv')).toHaveText(/^53/);
+});
+
 test('restoring a backup lets only clean numbers in', async ({ page }) => {
   await open(page);
   await tab(page, 2);
@@ -280,6 +314,23 @@ test('restoring a backup lets only clean numbers in', async ({ page }) => {
   const s = await saved(page);
   expect(s['0.push.Dips.0']).toEqual({ w: '', r: '9', d: true });
   expect(Object.keys(s)).toHaveLength(2);
+});
+
+test('the log repairs: three typed-wrong sets and the chest press machine’s old name, and a restore can’t undo them', async ({ page }) => {
+  const s = (w, r) => ({ w, r, d: true, t: at('2026-12-08') });
+  const old = { '0.legs.Smith RDL.2': s('135', '135'), '4.heavy.Standing Calf Raises.2': s('185', '185'), '9.legs.Leg Extension.2': s('15', '150'),
+    '9.push.Incline DB Fly.0': s('140', '15'), '9.push.Incline DB Fly.1': s('140', '13'), '9.legs.Leg Extension.0': s('150', '15') };
+  await open(page, { time: '2026-12-11T09:00:00', store: { rf5c: '1', rf5w: '1', rf5: old } });
+  const fixed = { '0.legs.Smith RDL.2': s('135', '12'), '4.heavy.Standing Calf Raises.2': s('185', '15'), '9.legs.Leg Extension.2': s('150', '15'),
+    '9.push.Machine Chest Press.0': s('140', '15'), '9.push.Machine Chest Press.1': s('140', '13'), '9.legs.Leg Extension.0': s('150', '15') };
+  expect(await saved(page)).toEqual(fixed);
+  await day(page, DAY.tue);
+  await expect(row(page, 'Machine Chest Press', 1).locator('input').nth(1)).toHaveValue('13');
+  await back(page);
+  await tab(page, 2);
+  await page.locator('input[type=file]').setInputFiles({ name: 'backup.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ data: old })) });
+  await expect(page.locator('#toast')).toContainText('Restored');
+  expect(await saved(page)).toEqual(fixed);
 });
 
 test('drop box: shows Garmin numbers, flags a short night and backs up each set', async ({ page }) => {
@@ -301,6 +352,178 @@ test('drop box: shows Garmin numbers, flags a short night and backs up each set'
   await expect.poll(() => puts.length).toBeGreaterThan(0);
   expect(Object.keys(puts.at(-1).data)).toContain('0.legs.Smith Squat.0');
   expect([...keys]).toEqual(['test-key-0123456789abcdef']);
+});
+
+test('the calendar shows the phases, what was done, what is planned and opt-in, and logs runs and cardio', async ({ page }) => {
+  // Tuesday's session was logged on Mar 16; today is Monday Mar 22, the first week of running
+  const t = Date.parse('2027-03-16T06:10:00');
+  const store = { rf5c: '1', rf5: Object.fromEntries(['Incline DB Press', 'Seated Cable Row', 'Face Pulls']
+    .map(nm => [`8.push.${nm}.0`, { w: '80', r: '7', d: true, t }])) };
+  const errors = await open(page, { time: '2027-03-22T12:00:00', store });
+  await expect(page.locator('.dy.today .dy-nm')).toContainText('Mon · Easy run · 3 mi');
+  await expect(page.locator('.dy', { hasText: 'Upper A' }).locator('.dy-sb')).toContainText('after work: easy run 2 mi');
+  await tab(page, 3);
+  const cal = page.locator('#calB'), cell = d => cal.locator('.cd').nth(d - 1), detail = cal.locator('.cdd');
+  const run = detail.locator('.sr'), log = async (mi, time) => {
+    if (mi) await run.locator('input').nth(0).fill(mi);
+    await run.locator('input').nth(1).fill(time);
+    await run.locator('.sc').click();
+  };
+  await expect(cal.locator('.gct').first()).toHaveText('Road to DAM to DSM · 11 weeks');
+  await expect(cal.locator('.phn').first()).toContainText('Run base');
+  await expect(cal.locator('.phr', { hasText: 'Run base' }).locator('.phs')).toContainText('4 lifts · 4 runs · 1 opt-in a week');
+  await expect(cal.locator('.cmt')).toHaveText('March 2027');
+  await expect(cell(16)).toContainText('Up+ ✓');          // lift logged, with a run after work
+  await expect(cell(17)).toHaveClass(/\bms\b/);            // planned, not logged, date passed
+  await expect(cell(19)).toHaveText('19');                 // Friday is rest
+  await expect(cell(20)).toContainText('Long+');           // long run, with the opt-in fifth lift
+  await expect(cell(23)).toContainText('Up+');             // planned
+  await expect(cell(23)).not.toHaveClass(/\bms\b/);
+  await cell(16).click();
+  await expect(detail).toContainText('Upper A ✓');
+  await expect(detail).toContainText('80×7');
+  await expect(detail).toContainText('After work · Easy run · 2 mi');
+  await cell(20).click();
+  await expect(detail).toContainText('Long run · 3 mi');
+  await expect(detail).toContainText('Optional · Heavy Upper');
+  await cell(23).click();
+  await expect(detail).toContainText('Incline DB Press');
+  await expect(detail.locator('input')).toHaveCount(0);    // nothing can be logged ahead of time
+  await cell(22).click();
+  await expect(detail).toContainText('Easy run · 3 mi');
+  await expect(run.locator('input').first()).toHaveAttribute('placeholder', '3');  // the plan's miles, like a set's target
+  await log('2', '1900');
+  await expect(run).toHaveClass(/\bdn\b/);
+  await expect(run.locator('input').nth(1)).toHaveValue('19:00');
+  await expect(detail).toContainText('9:30 a mile');
+  await expect(cell(22)).toContainText('Run ✓');
+  await cal.getByRole('button', { name: 'Next month' }).click();
+  await expect(cal.locator('.cmt')).toHaveText('April 2027');
+  await cell(13).click();                                  // the first fast run
+  await expect(detail).toContainText('Half build');
+  await expect(detail).toContainText('After work · Fast run · 4 mi');
+  await cal.locator('.phr', { hasText: 'cycle 2' }).click();
+  await expect(cal.locator('.cmt')).toHaveText('December 2026');
+  await expect(cell(7)).toHaveText('7');                   // winter: no running
+  await cell(7).click();
+  await expect(detail).toContainText('Easy Cardio');
+  await log('', '3500');                                   // time alone is cardio
+  await expect(run.locator('input').nth(1)).toHaveValue('35:00');
+  await expect(cell(7)).toContainText('Cardio ✓');
+  await cal.locator('.phr', { hasText: 'Race week' }).click();
+  await expect(cal.locator('.cmt')).toHaveText('June 2027');
+  await expect(cell(5)).toContainText('★');
+  expect(await page.evaluate(() => [document.documentElement, document.querySelector('.v.on')].filter(e => e.scrollWidth > e.clientWidth + 1).length)).toBe(0);
+  expect(errors).toEqual([]);
+});
+
+test('a run is logged like a set: the plan’s miles, what was run, the time, and the circle', async ({ page }) => {
+  const posts = [], H = () => page.evaluate(() => JSON.parse(localStorage.getItem('rf5h') || '{}'));
+  await page.route('**/api/health', r => { if (r.request().method() === 'POST') posts.push(r.request().postDataJSON()); r.fulfill({ json: {} }) });
+  await page.route('**/api/log', r => r.fulfill({ json: r.request().method() === 'PUT' ? { saved: true } : {} }));
+  // Monday Mar 22 2027, the last day of the first week of running
+  const errors = await open(page, { time: '2027-03-22T12:00:00', store: { rf5c: '1', rf5k: 'test-key-0123456789abcdef' } });
+  // The week on the Train tab is the calendar's week: Saturday is the long run, with Heavy Upper as the opt-in lift
+  await expect(page.locator('.dy .dy-nm')).toContainText(['Tue · Upper A', 'Wed · Legs', 'Thu · Shoulders, Arms + Lats', 'Fri · Active Recovery',
+    'Sat · Long run · 3 mi', 'Sat · Optional · Heavy Upper', 'Sun · Full Body', 'Mon · Easy run · 3 mi']);
+  await expect(page.locator('#dyL')).not.toContainText('one-day weekend');
+  const card = page.locator('#woB .ex').last(), run = card.locator('.sr'), mi = run.locator('input').nth(0), time = run.locator('input').nth(1);
+  await page.locator('.dy.today').click();                 // a run day opens like a lifting day, with the one card
+  await expect(page.locator('#woT')).toHaveText('Easy run');
+  await expect(card.locator('.exnt')).toBeVisible();       // how to run it shows without a tap
+  await expect(mi).toHaveAttribute('placeholder', '3');
+  await run.locator('.sc').click();                        // the circle with nothing typed takes the plan's miles
+  await expect(run).toHaveClass(/\bdn\b/);
+  await expect(mi).toHaveValue('3');
+  expect((await H())['2027-03-22']).toEqual({ runMi: 3 });
+  await time.pressSequentially('2545');                    // digits fill from the right
+  await expect(time).toHaveValue('25:45');
+  await time.blur();
+  await expect(card.locator('.spv')).toHaveText('8:35 a mile');
+  expect((await H())['2027-03-22']).toEqual({ runMi: 3, runMin: 25.75 });
+  expect(posts.at(-1)).toEqual({ date: '2027-03-22', runMi: 3, runMin: 25.75 });
+  await back(page);
+  await expect(page.locator('.dy.today')).toHaveClass(/complete/);
+  await page.locator('.dy.today').click();
+  await expect(time).toHaveValue('25:45');
+  await run.locator('.sc').click();                        // the circle again takes the run back off, here and in the drop box
+  await expect(run).not.toHaveClass(/\bdn\b/);
+  await expect(mi).toHaveValue('');
+  expect((await H())['2027-03-22']).toEqual({});
+  expect(posts.at(-1)).toEqual({ date: '2027-03-22', runMi: 0, runMin: 0 });
+  await back(page);
+  await day(page, DAY.tue);                                // a run after work is the last card of that day's lifting
+  await expect(page.locator('#woB .sl').last()).toHaveText('After work');
+  await expect(card.locator('.exn')).toHaveText('Easy run');
+  await expect(card.locator('.exr')).toHaveText('2 mi · after work');
+  await mi.fill('2.1');
+  await time.fill('1730');
+  await time.blur();                                       // both boxes filled: it logs itself, like a set
+  await expect(run).toHaveClass(/\bdn\b/);
+  expect((await H())['2027-03-16']).toEqual({ runMi: 2.1, runMin: 17.5 });
+  await back(page);
+  await page.locator('.dy', { hasText: 'Long run' }).click();
+  await expect(page.locator('#woS')).toHaveText('Saturday, Mar 20 · 3 mi');
+  expect(await page.evaluate(() => [document.documentElement, document.querySelector('.v.on')].filter(e => e.scrollWidth > e.clientWidth + 1).length)).toBe(0);
+  await back(page);
+  await tab(page, 3);                                      // the Calendar shows the same row
+  await page.locator('#calB .cd').nth(15).click();
+  await expect(page.locator('#calB .cdd .sr input').nth(1)).toHaveValue('17:30');
+  await expect(page.locator('#calB .cdd .spv')).toHaveText('8:20 a mile');
+  expect(await page.evaluate(() => [tF('5'), tF('530'), tF('14105'), mmss(tM('1:41:05')), tM('24:30')])).toEqual(['0:05', '5:30', '1:41:05', '1:41:05', 24.5]);
+  // Tuesday Mar 23: Thursday's run can be read but not logged yet
+  await page.clock.setFixedTime(new Date('2027-03-23T06:00:00'));
+  await page.reload();
+  await day(page, DAY.thu);
+  await expect(card.locator('.exr')).toHaveText('3 mi · after work');
+  await expect(card.locator('input')).toHaveCount(0);
+  // Race day is logged the same way
+  await page.clock.setFixedTime(new Date('2027-06-05T06:00:00'));
+  await page.reload();
+  await expect(page.locator('.dy.today .dy-nm')).toContainText('Sat · DAM to DSM · 13.1 mi');
+  await expect(page.locator('.dy .dy-nm')).toHaveCount(7);  // one lift, two runs, the race and three rest days: no weekend lifts
+  await page.locator('.dy.today').click();
+  await expect(mi).toHaveAttribute('placeholder', '13.1');
+  expect(errors).toEqual([]);
+});
+
+test('cycle 3’s lifts start on January 19, and the calendar shows them before that', async ({ page }) => {
+  // Monday Jan 18 2027, the last day of cycle 2. A sled push from last week is saved for when the sled shows up.
+  const store = { rf5w: '1', rf5: { '0.heavy.Sled Push.0': { w: '180', r: '2', d: true } } };
+  const errors = await open(page, { time: '2027-01-18T12:00:00', store });
+  const lifts = page.locator('#woB .exn');
+  await day(page, DAY.wed);
+  await expect(lifts.first()).toHaveText('Smith Squat');
+  await back(page);
+  await tab(page, 3);
+  const cal = page.locator('#calB'), detail = cal.locator('.cdd');
+  await cal.locator('.cd').nth(12).click();                // Wed Jan 13, in cycle 2
+  await expect(detail).toContainText('Smith Squat');
+  await cal.locator('.cd').nth(19).click();                // Wed Jan 20, in cycle 3
+  await expect(detail).toContainText('Bulgarian Split Squat');
+  await expect(detail).not.toContainText('Smith Squat');
+  await page.clock.setFixedTime(new Date('2027-01-19T06:00:00'));
+  await page.reload();
+  await day(page, DAY.wed);
+  await expect(lifts).toHaveText(['Jump Rope', 'Bulgarian Split Squat', 'Single-Leg DB RDL', 'Single-Leg DB Calf Raise', 'Leg Curl', 'Leg Extension', 'Hanging Leg Raises']);
+  await expect(page.locator('#woB')).not.toContainText('Nordic');
+  await back(page);
+  await day(page, DAY.thu);
+  await expect(lifts.nth(1)).toHaveText('Dips');           // bodyweight, as in cycle 2
+  await back(page);
+  await day(page, DAY.sat);
+  // a carry or a sled holds last time's weight: 180 × 2 would otherwise read as "add 5 lb"
+  await expect(row(page, 'Sled Push', 3).locator('input').first()).toHaveAttribute('placeholder', '180');
+  await back(page);
+  await day(page, DAY.sun);
+  await expect(lifts.last()).toHaveText('4×4 Intervals');
+  await expect(page.locator('#e_44Intervals input')).toHaveCount(0);  // instructions only, nothing to log
+  // A lift's name is its row id and its saved key: none may repeat on a day, or match a swap offered that day
+  expect(await page.evaluate(() => PG.filter(d => d.sc).flatMap(d => {
+    const ex = d.sc.flatMap(s => s.ex), nm = ex.map(e => e.nm);
+    return [...nm.filter((x, i) => !x || nm.indexOf(x) !== i), ...ex.flatMap(e => e.alt || []).filter(a => nm.includes(a))].map(x => d.id + ': ' + x);
+  }))).toEqual([]);
+  expect(errors).toEqual([]);
 });
 
 test.describe('offline', () => {
