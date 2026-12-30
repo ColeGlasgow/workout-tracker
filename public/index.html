@@ -121,6 +121,23 @@ input::-webkit-outer-spin-button,input::-webkit-inner-spin-button{-webkit-appear
 .ex.swo .swl{display:flex}
 .swl button{padding:8px 12px;border-radius:10px;border:1px solid var(--s5);background:var(--s3);color:var(--tx2);font:500 13px var(--ff);cursor:pointer}
 .swl button.on{border-color:var(--ac);color:var(--tx);background:var(--acg)}
+/* Notes: a pill with a thumb-sized hit area, the last note, and the editor it opens */
+.ntp{position:relative}
+.ntp::after{content:'';position:absolute;inset:-12px -3px}
+.ntl{margin:0 24px 10px;padding:8px 12px;border-left:3px solid var(--am);border-radius:4px 10px 10px 4px;background:var(--amg);font-size:13px;line-height:1.45;color:var(--tx2);overflow-wrap:anywhere;white-space:pre-line}
+.ntl b{display:block;font-size:11px;font-weight:600;color:var(--tx3)}
+.ntl:empty{display:none}
+.ntb{padding:0 24px 12px}
+.ex .ntb{display:none}
+.ex.nto .ntb{display:block}
+.cdd .ntb{padding:12px 0 4px}
+.ntc{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 10px}
+.ntc button{min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--s5);background:var(--s3);color:var(--tx2);font:500 13px var(--ff);cursor:pointer}
+.ntc button.on{border-color:var(--ac);color:var(--tx);background:var(--acg)}
+.ntb textarea{display:block;width:100%;min-height:64px;resize:none;background:var(--s3);border:1.5px solid transparent;border-radius:10px;padding:11px 12px;font:500 15px/1.4 var(--ff);color:var(--tx);outline:none}
+.ntb textarea:focus{border-color:var(--ac)}
+.ntb textarea::placeholder{color:var(--tx4)}
+.nth{width:calc(100% - 48px);margin:12px 24px 0}
 .exr{font-size:12px;color:var(--tx3);padding:0 24px 8px}
 .exnt{font-size:12px;color:var(--tx4);padding:0 24px 10px;line-height:1.55;display:none}
 .ex.op .exnt{display:block}
@@ -258,6 +275,7 @@ input::-webkit-outer-spin-button,input::-webkit-inner-spin-button{-webkit-appear
 .cdn{font:500 12px var(--fm);color:var(--tx2)}
 .cdt{font-size:9px;font-weight:700;white-space:nowrap}
 .cd.ms .cdt{opacity:.35}
+.cd.xp .cdt{color:var(--tx2)!important}
 .cdd{margin-top:14px;padding-top:14px;border-top:1px solid var(--tx5)}
 .cdh{font-size:17px;font-weight:700;margin-top:4px}
 .cds{font-size:12px;color:var(--tx3);line-height:1.5;margin-top:2px}
@@ -277,6 +295,7 @@ input::-webkit-outer-spin-button,input::-webkit-inner-spin-button{-webkit-appear
   <div class="seg" id="wSeg"></div>
   <div id="bnr"></div>
   <div class="dys" id="dyL"></div>
+  <div id="ntH"></div>
 </div>
 
 <div class="v" id="v_wo">
@@ -555,6 +574,7 @@ function rH(){
       :`<div class="dy rest ${on?'today':''}"><div style="width:46px;height:46px;border-radius:13px;background:var(--s3);display:flex;align-items:center;justify-content:center;color:var(--tx4);font-size:18px;flex-shrink:0">—</div><div class="dy-bd"><div class="dy-nm" style="color:var(--tx3)">${n} · ${rd?rd.t:'Rest'}${tdy(on)}</div><div class="dy-sb">${rd?rd.f:''}</div></div></div>`)
       +(x.lift?lr(x.lift,n+' · Optional · '+x.lift.t,on):'');
     return h+PG.filter(d=>d.alt&&d.dw.at(-1)===x.wd&&d.dw.every(w=>W.some(y=>y.wd===w&&y.lift&&!y.lopt))).map(d=>lr(d,d.n+' · '+d.t,d.dw.includes(D0(td).getDay()))).join('')}).join('');
+  const nn=nA().length;document.getElementById('ntH').innerHTML=nn?`<button class="bkb nth" onclick="oN()">Notes · ${nn}</button>`:'';
 }
 
 // WORKOUT
@@ -599,10 +619,11 @@ function rEx(d,ex){
   const ns=eS(ex),tid=ex.nm.replace(/\W/g,'');
   EX[tid]=ex;const T=Array.from({length:ex.nT?0:ns},(_,i)=>tgt(d.id,ex,i)),up=WK[cw].dl?0:Math.max(0,...T.map(t=>t?.dw||0));
   let ad=!ex.nT;if(!ex.nT)for(let i=0;i<ns;i++)if(!gd(AW(),d.id,ex.nm,i).d){ad=false;break}
-  let h=`<div class="ex ${ad&&!ex.nT?'dn':''}" id="e_${tid}"><div class="exh" onclick="this.parentElement.classList.toggle('op')"><div class="exn">${ex.nm}</div><div class="exp ${ex.tg}">${({s:'STR',h:'HYP',p:'PWR',c:'COND'})[ex.tg]}</div></div>`;
+  const nk=sk(AW(),d.id,ex.nm,0).slice(0,-2),lk=nP(nk);
+  let h=`<div class="ex ${ad&&!ex.nT?'dn':''} ${nO(nk)?'nto':''}" id="e_${tid}"><div class="exh" onclick="this.parentElement.classList.toggle('op')"><div class="exn">${ex.nm}</div><div class="exp ${ex.tg}">${({s:'STR',h:'HYP',p:'PWR',c:'COND'})[ex.tg]}</div></div>`;
   h+=`<div class="exr">${ns} sets × ${ex.rl}${ex.rh!==ex.rl?'–'+ex.rh:''} · ${ex.rs>=60?Math.floor(ex.rs/60)+':'+String(ex.rs%60).padStart(2,'0'):ex.rs+'s'} rest</div>`;
-  h+=`<div class="exa">${up?`<div class="exp up">↑ ADD ${up} LB</div>`:''}${ex.nT?'':`<div class="swb" onclick="hsT(this,'${KD[d.id+'|'+ex.nm]||d.id}','${ex.nm}')">History</div>`}${o.alt?`<div class="swb" onclick="this.closest('.ex').classList.toggle('swo')">⇄ Swap</div>`:''}</div>`;
-  h+=`${o.alt?swl:''}<div class="hsl"></div><div class="exnt">${ex.nt}</div>`;
+  h+=`<div class="exa">${up?`<div class="exp up">↑ ADD ${up} LB</div>`:''}${ex.nT?'':`<div class="swb" onclick="hsT(this,'${KD[d.id+'|'+ex.nm]||d.id}','${ex.nm}')">History</div>`}${o.alt?`<div class="swb" onclick="this.closest('.ex').classList.toggle('swo')">⇄ Swap</div>`:''}<div class="swb ntp" onclick="this.closest('.ex').classList.toggle('nto')">✎ Note</div></div>`;
+  h+=`${o.alt?swl:''}<div class="hsl"></div>${nE(nk)}${lk?`<div class="ntl"><b>Last note · ${fD(nO(lk).d)}</b>${nL(lk)}</div>`:''}<div class="exnt">${ex.nt}</div>`;
   if(ex.tg==='s'||ex.tg==='p')h+=`<div class="wu" id="w_${tid}">${wuH(ex,+gd(AW(),d.id,ex.nm,0).w||T[0]?.w)}</div>`;
   if(!ex.nT){
     h+=`<div class="st"><div class="sth"><span>Set</span><span>Lbs</span><span>Reps</span><span></span></div>`;
@@ -706,16 +727,16 @@ function rP(){
   h+=`<p style="margin-bottom:10px"><b style="color:var(--tx)">Your Week</b> — Tue–Thu at the work gym, 45–50 min, using only DBs, cables, the Smith, the pull-up/dip station, leg extension and leg curl. Legs are Wed and Sat, 3–4 days apart. Heavy barbell work is on the weekend at Crunch, about 65 min each day. Only one weekend day free? Do Full Body instead.</p><p style="margin-bottom:10px"><b style="color:var(--tx)">Effort</b> — Sets stay the same each week so sessions fit. Every set ends about 1 rep short of failure; W7 takes isolation to 0–1; W8 is recovery. From W6 on, if reps drop on most lifts two sessions running or a joint nags, tap DL and take it early.</p>`;
   h+=`<p style="margin-bottom:10px"><b style="color:var(--tx)">RIR</b> — Reps in Reserve: how many more clean reps you could have done. On accessories like lateral raises, flyes and face pulls, a rep that loses the squeeze doesn’t count, so stop there: that’s your 0–1. 1 on most sets, 0–1 on isolation in W7. STR lifts (squat, bench, deadlifts, weighted pull-ups) stay at 1–2: going to failure there costs the most recovery, especially on short sleep.</p>`;
   h+=`<p style="margin-bottom:10px"><b style="color:var(--tx)">Next Cycle</b> — In the DL week, tap Start cycle 2. Your history stays, and W1 shows your last numbers before the deload. Swap exercises every 2–3 mesocycles.</p>`;
-  h+=`<p><b style="color:var(--tx)">Logging</b> — The gray numbers in each set are your target: that same set last time plus one rep. When the top set passes the top of the range, the weight steps up instead. Fill both boxes, or tap the circle to log the target as is. Targets move as you go: beat one (more reps, or more weight) and your next sets go up; come up short and they come down. Next week builds on what you actually logged. ↑ ADD 5 LB is the most a target went up from last time.</p><p style="margin-top:10px"><b style="color:var(--tx)">Rest Timer</b> — Starts when you log. It keeps time when your phone locks, beeps at zero and shows what’s next. Tap “Next” to jump there.</p><p style="margin-top:10px"><b style="color:var(--tx)">Swap</b> — Machine taken or no room? Tap ⇄ Swap on any lift and pick a stand-in. It lasts for this week only and keeps its own history.</p></div></div>`;
+  h+=`<p><b style="color:var(--tx)">Logging</b> — The gray numbers in each set are your target: that same set last time plus one rep. When the top set passes the top of the range, the weight steps up instead. Fill both boxes, or tap the circle to log the target as is. Targets move as you go: beat one (more reps, or more weight) and your next sets go up; come up short and they come down. Next week builds on what you actually logged. ↑ ADD 5 LB is the most a target went up from last time.</p><p style="margin-top:10px"><b style="color:var(--tx)">Rest Timer</b> — Starts when you log. It keeps time when your phone locks, beeps at zero and shows what’s next. Tap “Next” to jump there.</p><p style="margin-top:10px"><b style="color:var(--tx)">Swap</b> — Machine taken or no room? Tap ⇄ Swap on any lift and pick a stand-in. It lasts for this week only and keeps its own history.</p><p style="margin-top:10px"><b style="color:var(--tx)">Notes</b> — Tap ✎ Note on a lift to say why you skipped a set, or anything to remember. It shows on that lift next time. Missed a day? Tap it in the Calendar and give the reason. All of them are under Notes on the Train tab.</p></div></div>`;
   const lb=+localStorage.getItem('rf5b')||0;
   h+=`<div class="pc"><div class="pct">Garmin · Apple Health</div><div id="syncMsg" style="padding:4px 20px 12px;font-size:13px;color:var(--tx3);line-height:1.5">${HK?syncMsg||'Connected.':'Not connected. Paste your drop box key to pull in sleep, weight, resting heart rate and steps, and to back up your log automatically.'}</div><div class="wrw" style="padding:0 20px 18px;margin:0"><input id="kIn" type="password" autocomplete="off" placeholder="${HK?'Key saved · paste to replace':'Paste your key'}" aria-label="Drop box key"><button class="bkb" onclick="svK()">${HK?'Replace':'Connect'}</button></div></div>`;
   h+=`<div class="pc"><div class="pct">Your Data</div><div style="padding:4px 20px 14px;font-size:13px;color:var(--tx3);line-height:1.5">${HK?'Backs up to your drop box after every set.':'Saved on this phone only.'} ${lb?'Last backup '+new Date(lb).toLocaleDateString('en-US',{month:'short',day:'numeric'}):'Never backed up'}.</div><div class="bkr"><button class="bkb" onclick="bkS()">Save backup</button><label class="bkb">Restore<input type="file" accept=".json,application/json" onchange="bkR(this)" style="position:absolute;opacity:0;width:1px;height:1px"></label></div></div>`;
-  h+=`<button class="rb" onclick="if(confirm('Reset all tracking data?')){localStorage.removeItem('${LS}');rH();alert('Done.')}">Reset All Data</button>`;
+  h+=`<button class="rb" onclick="if(confirm('Reset all tracking data and notes?')){localStorage.removeItem('${LS}');localStorage.removeItem('rf5n');rH();alert('Done.')}">Reset All Data</button>`;
   document.getElementById('prfB').innerHTML=h;
 }
 
-// Backup: a file through the share sheet (Files, iCloud Drive, AirDrop). Restore only adds; it never deletes.
-async function bkS(){const f=new File([JSON.stringify({app:'reforged',saved:new Date().toISOString(),cw,cyc,data:gs()})],`reforged-backup-${new Date().toLocaleDateString('en-CA')}.json`,{type:'application/json'});
+// Backup: a file through the share sheet (Files, iCloud Drive, AirDrop). Restore only adds sets; it never deletes them. Notes: the newest edit wins.
+async function bkS(){const f=new File([JSON.stringify({app:'reforged',saved:new Date().toISOString(),cw,cyc,data:gs(),notes:nG()})],`reforged-backup-${new Date().toLocaleDateString('en-CA')}.json`,{type:'application/json'});
   try{if(navigator.canShare?.({files:[f]}))await navigator.share({files:[f]});else Object.assign(document.createElement('a'),{href:URL.createObjectURL(f),download:f.name}).click();localStorage.setItem('rf5b',Date.now())}catch{return}rP()}
 // Repairs to Cole's log, December 2026: three sets where the weight went into the reps box, and Tuesday's chest press
 // machine, which was logged as an 'Incline DB Fly' swap through week 9. It runs at load and after every merge, because
@@ -730,8 +751,44 @@ function mrg(data){const st=gs();let n=0;
   for(const[k,v]of Object.entries(data||{})){if(!/^\d+\.[a-z0-9]+\..+\.\d+$/.test(k)||!v||typeof v!=='object')continue;
     const c={w:+v.w>0?String(+v.w):'',r:+v.r>0?String(+v.r):'',d:!!v.d};if(+v.t>0)c.t=+v.t;if(!st[k]||(!st[k].d&&c.d)){st[k]=c;n++}}
   if(fixLog(st)+n)_s(st);return n}
-async function bkR(inp){const f=inp.files[0];if(!f)return;try{const n=mrg(JSON.parse(await f.text()).data);
-  toast(n?`Restored ${n} sets`:'Nothing new in that file')}catch{toast('That file isn’t a Reforged backup')}inp.value='';rH();rP()}
+async function bkR(inp){const f=inp.files[0];if(!f)return;try{const b=JSON.parse(await f.text()),n=mrg(b.data),m=mrgN(b.notes);
+  toast(n||m?`Restored ${[n||!m?n+' sets':'',m?m+(m>1?' notes':' note'):''].filter(Boolean).join(' and ')}`:'Nothing new in that file')}catch{toast('That file isn’t a Reforged backup')}inp.value='';rH();rP()}
+
+// ---------- Notes, kept apart from the sets (rf5n) so nothing that counts sets can see them. One per lift and week, keyed like
+// its sets without the set number (9.push.Face Pulls), and one per missed date (2026-10-14). {d: its date, r: reason tapped,
+// n: text, u: last edit in ms}. A deleted note stays as {d, x:1, u}: merging takes the newest edit, so an old copy can't bring it back.
+const NR=['Shoulder pain','Elbow pain','Back pain','Knee pain','Too tired','Out of time','Machine taken'],MR=['Weather / travel','Sick','Sore','Busy'];
+const isD=k=>/^\d{4}-\d{2}-\d{2}$/.test(k);
+const nG=()=>{try{return JSON.parse(localStorage.getItem('rf5n'))||{}}catch{return{}}};
+const nS=N=>{try{localStorage.setItem('rf5n',JSON.stringify(N))}catch{};psh()};
+const nO=(k,N=nG())=>N[k]&&!N[k].x?N[k]:null;  // a note that isn't deleted
+const nA=()=>{const N=nG();return Object.keys(N).filter(k=>nO(k,N)).sort((a,b)=>N[b].d.localeCompare(N[a].d)||N[b].u-N[a].u)};  // newest first
+const nL=k=>{const o=nO(k);return o?[o.r&&(isD(k)?'':'Skipped a set: ')+o.r,o.n].filter(Boolean).map(esc).join('\n'):''};
+// The lift's note before this week's, from the same history as its sets
+function nP(k){const c=k.indexOf('.'),l=k.slice(c),N=nG();let b=-1;
+  for(const x in N){const i=x.indexOf('.');if(i>0&&x.slice(i)===l&&+x.slice(0,i)<+k.slice(0,c)&&+x.slice(0,i)>b&&nO(x,N))b=+x.slice(0,i)}
+  return b<0?null:b+l}
+// Its date: a missed date is its own; a lift's is the day its sets were logged, else today
+const nD=k=>{if(isD(k))return k;const st=gs();let t=0;for(let i=0;i<9;i++){const v=st[k+'.'+i];if(v?.d)t=Math.max(t,+v.t||0)}return t?dK(new Date(t)):ymd()};
+function nE(k,q='Skipped a set? Tap why'){const o=nO(k)||{},rs=isD(k)?MR:NR;
+  return`<div class="ntb" data-k="${esc(k)}"><div class="phs">${q}</div><div class="ntc">${[...new Set([...rs,o.r])].filter(Boolean).map(r=>`<button class="${r===o.r?'on':''}" onclick="nR(this)">${esc(r)}</button>`).join('')}</div><textarea rows="2" maxlength="500" placeholder="${isD(k)?'What you did instead':'Anything to remember next time'}" aria-label="Note" oninput="nU(this)">${esc(o.n||'')}</textarea></div>`}
+function nR(b){const on=!b.classList.contains('on');b.parentElement.querySelectorAll('.on').forEach(x=>x.classList.remove('on'));b.classList.toggle('on',on);nU(b);if(navigator.vibrate)navigator.vibrate(12)}
+// Saves on every tap and keystroke. Emptying a note deletes it.
+function nU(el){const b=el.closest('.ntb'),k=b.dataset.k,N=nG(),o=N[k],r=b.querySelector('.on')?.textContent||'',n=b.querySelector('textarea').value.trim();
+  if(!r&&!n&&!nO(k,N))return;
+  N[k]={d:o?.d||nD(k),...(r||n?{r,n}:{x:1}),u:Math.max(Date.now(),(o?.u||0)+1)};nS(N);
+  const l=b.parentElement.querySelector('.ntl.me'),c=isD(k)&&document.querySelector(`.cd[data-k="${k}"]`);if(l)l.innerHTML=nL(k);if(c)c.outerHTML=cdH(k,logBy(),ymd())}
+function nX(k){if(!confirm('Delete this note?'))return;const N=nG();N[k]={d:N[k].d,x:1,u:Math.max(Date.now(),N[k].u+1)};nS(N);oN()}
+function mrgN(notes){const N=nG();let n=0;
+  for(const[k,v]of Object.entries(notes||{})){if(!(isD(k)||/^\d+\.[a-z0-9]+\..+$/.test(k))||!v||typeof v!=='object'||!isD(v.d)||!(+v.u>0)||+v.u<=(N[k]?.u||0))continue;
+    const s=(x,m)=>typeof x==='string'?x.slice(0,m):'',r=s(v.r,40),t=s(v.n,500);N[k]={d:isD(k)?k:v.d,...(!v.x&&(r||t)?{r,n:t}:{x:1}),u:+v.u};if(!N[k].x)n++}
+  nS(N);return n}
+// Every note on one screen, opened from the Train tab
+function oN(){const K=nA(),L=logBy(),td=ymd(),v=document.getElementById('v_wo'),was=v.classList.contains('on');
+  document.getElementById('woT').textContent='Notes';document.getElementById('woS').textContent='Newest first';document.getElementById('woProg').innerHTML='';
+  document.getElementById('woB').innerHTML=K.map(k=>{const o=nO(k),pl=isD(k)&&plan(k),nm=pl?(miss(k,L,td)?'Missed · ':'')+(pl.lift?.t||pl.run?.t||'Rest day'):k.split('.').slice(2).join('.');
+    return`<div class="ex" data-k="${esc(k)}"><div class="exh"><div class="exn">${esc(nm)}</div><div class="hsd">${fD(o.d,{weekday:'short',month:'short',day:'numeric'})}</div></div><div class="ntl me">${nL(k)}</div><div class="ntc" style="padding:0 24px 4px"><button onclick="this.closest('.ex').classList.toggle('nto')">Edit</button><button style="color:var(--rd)" onclick="nX(this.closest('.ex').dataset.k)">Delete</button></div>${nE(k,pl?'Why it was missed':undefined)}</div>`}).join('')||'<div class="sl">No notes yet</div>';
+  go('v_wo',null);if(!was)v.scrollTop=0}  // from the top, but a delete keeps your place
 
 // ---------- progress: each finished session of a lift, scored by its best set (Epley estimated max on the weight logged, so pull-ups
 // and chin-ups score their added weight; unweighted lifts use reps)
@@ -765,12 +822,12 @@ async function api(p,o={}){const r=await fetch('/api/'+p,{...o,cache:'no-store',
   if(r.status===401)throw Error('That key doesn’t match. Paste it again.');if(!r.ok)throw Error(`The drop box answered ${r.status}. Try again later.`);return r.json()}
 async function pull(){if(!HK)return;try{const[h,l]=await Promise.all([api('health'),api('log')]),fresh=!Object.keys(gs()).length;
     for(const d in h)if(/^\d{4}-\d{2}-\d{2}$/.test(d))HL[d]={...HL[d],...h[d]};svH();
-    const n=l.data?mrg(l.data):0;
+    const n=(l.data?mrg(l.data):0)+mrgN(l.notes);
     if(fresh&&Number.isInteger(l.cyc)&&l.cyc>=0&&Number.isInteger(l.cw)&&l.cw>=0&&l.cw<CL){cyc=l.cyc;cw=l.cw;svW()}
     pulled=true;syncMsg=`Connected · synced ${new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})}`;if(n||fresh)rH();psh();
   }catch(e){syncMsg=e instanceof TypeError?'No signal. Syncs when you’re back online.':e.message}
   const el=document.getElementById('syncMsg');if(el)el.textContent=syncMsg}
-function psh(){if(!HK||!pulled)return;clearTimeout(pT);pT=setTimeout(()=>api('log',{method:'PUT',body:JSON.stringify({data:gs(),cw,cyc})})
+function psh(){if(!HK||!pulled)return;clearTimeout(pT);pT=setTimeout(()=>api('log',{method:'PUT',body:JSON.stringify({data:gs(),cw,cyc,notes:nG()})})
   .then(()=>localStorage.setItem('rf5b',Date.now())).catch(()=>{pulled=false}),2000)}
 function svK(){const v=document.getElementById('kIn').value.trim();if(!v)return;HK=v;try{localStorage.setItem('rf5k',v)}catch{};pulled=false;
   document.getElementById('syncMsg').textContent='Connecting…';pull()}
@@ -850,8 +907,9 @@ function sess(k,L){const dn=didDay(L[k]),pl=plan(k),day=dn||pl.lift,mi=+HL[k]?.r
   if(day)o.push({a:AB[day.id],c:day.cl,opt:!dn&&pl.lopt,ok:!!dn});
   if(pl.run)o.push({a:pl.run.a,c:RC,opt:pl.run.opt,ok:ran});else if(ran)o.push({a:mi?'Run':'Cardio',c:RC,ok:1});
   return o}
-function cdH(k,L,td){const S=sess(k,L),m=k===RACE?{a:'★',c:'var(--am)'}:S.find(x=>!x.opt||x.ok)||S[0]||{a:'',c:''},grey=m.opt&&!m.ok;
-  return`<div class="cd ${k===td?'td':''} ${k===cS?'sel':''} ${m.a&&!m.ok&&!grey&&k<td?'ms':''}" data-k="${k}" onclick="cS='${k}';rC()"><div class="cdn">${+k.slice(8)}</div><div class="cdt" style="color:${grey?'var(--tx3)':m.c}">${m.a}${S.length>1&&k!==RACE?'+':''}${m.ok?' ✓':''}</div></div>`}
+const miss=(k,L,td)=>k<=td&&sess(k,L).some(x=>!x.opt&&!x.ok);  // something planned for sure isn't done (today: yet)
+function cdH(k,L,td){const S=sess(k,L),m=k===RACE?{a:'★',c:'var(--am)'}:S.find(x=>!x.opt||x.ok)||S[0]||{a:'',c:''},grey=m.opt&&!m.ok,xp=m.a&&!m.ok&&!grey&&k<=td&&nO(k);  // xp: missed, with a reason
+  return`<div class="cd ${k===td?'td':''} ${k===cS?'sel':''} ${xp?'xp':m.a&&!m.ok&&!grey&&k<td?'ms':''}" data-k="${k}" onclick="cS='${k}';rC()"><div class="cdn">${+k.slice(8)}</div><div class="cdt" style="color:${grey?'var(--tx3)':m.c}">${m.a}${S.length>1&&k!==RACE?'+':''}${m.ok?' ✓':xp?' ✎':''}</div></div>`}
 function rC(now){if(now){cS=ymd();cM=cS.slice(0,7)}
   const td=ymd(),L=logBy(),cur=plan(td),tl=PH.filter(p=>p.s<=RACE),tot=dDf(RACE,PH[0].s)+1,wl=Math.ceil(dDf(RACE,td)/7);
   let h=`<div class="gc"><div class="gct">${wl>0?`Road to ${RCN} · ${wl} week${wl>1?'s':''}`:RCN}</div><div class="pst">${tl.map((p,i)=>`<i class="${p===cur.p?'on':''}" style="flex:${tl[i+1]?dDf(tl[i+1].s,p.s):dDf(RACE,p.s)+1};background:${p.c}"></i>`).join('')}<b style="left:${Math.max(0,Math.min(100,dDf(td,PH[0].s)/tot*100)).toFixed(1)}%"></b></div>`;
@@ -859,16 +917,16 @@ function rC(now){if(now){cS=ymd();cM=cS.slice(0,7)}
   const[Y,M]=cM.split('-').map(Number),n=new Date(Y,M,0).getDate(),off=(new Date(Y,M-1,1).getDay()+6)%7;
   h+=`</div><div class="gc"><div class="cmh"><button class="tmb" onclick="mvM(-1)" aria-label="Previous month">‹</button><div class="cmt">${new Date(Y,M-1,1).toLocaleDateString('en-US',{month:'long',year:'numeric'})}</div><button class="tmb" onclick="mvM(1)" aria-label="Next month">›</button></div><div class="cg">${['Mo','Tu','We','Th','Fr','Sa','Su'].map(x=>`<span>${x}</span>`).join('')}${'<div></div>'.repeat(off)}`;
   for(let d=1;d<=n;d++)h+=cdH(`${cM}-${String(d).padStart(2,'0')}`,L,td);
-  h+=`</div><div class="phs">+ is a second session that day: a run after work, or the opt-in fifth lift.</div>${dayH(cS,L,td)}</div><div class="gc"><div class="gct">What’s coming</div>`+PH.map((p,i)=>{
+  h+=`</div><div class="phs">+ is a second session that day: a run after work, or the opt-in fifth lift. ✎ is a missed day with a reason.</div>${dayH(cS,L,td)}</div><div class="gc"><div class="gct">What’s coming</div>`+PH.map((p,i)=>{
     const nx=PH[i+1],E=Object.values(p.wk||{}).flat(),ct=(n,w)=>n?`${n} ${w}${n===1||w==='opt-in'?'':'s'}`:'',op=e=>e.opt||(typeof e==='string'&&e.endsWith('?'));
     const sm=[ct(E.filter(e=>typeof e==='string'&&!op(e)).length,'lift'),ct(E.filter(e=>e.m&&!op(e)).length,'run'),ct(E.filter(op).length,'opt-in')].filter(Boolean).join(' · ');
     return`<div class="phr" onclick="cS='${p.s}';cM=cS.slice(0,7);rC();document.getElementById('v_cal').scrollTop=0"><i style="background:${p.c}"></i><div><div class="phn">${p.n}${p===cur.p?' <span class="tdy">Now</span>':''}</div><div class="phs">${fD(p.s)}${nx?' – '+fD(dK(new Date(D0(nx.s)-864e5))):' on'}${sm?` · ${sm} a week`:''}</div><div class="phd">${p.d}</div></div></div>`}).join('')+`</div>`;
   document.getElementById('calB').innerHTML=h}
-function dayH(k,L,td){const{p,race,lift,lopt,run,mi}=plan(k),dn=didDay(L[k]),opl=lopt&&!dn,rr=k<=td?runR(k):'';  // opl: an opt-in lift not done. rr: the row a run is logged on, once the day has come
+function dayH(k,L,td){const{p,race,lift,lopt,run,mi}=plan(k),dn=didDay(L[k]),opl=lopt&&!dn,rr=k<=td?runR(k):'',ms=miss(k,L,td),ne=ms||nO(k)?nE(k,!ms?'Note':k<td?'Missed it? Tap why':'Can’t make it? Tap why'):'',nl=lift&&!lopt&&!dn;  // opl: an opt-in lift not done. rr: the row a run is logged on, once the day has come
   let h=`<div class="cdd"><div class="cds">${fD(k,{weekday:'long',month:'short',day:'numeric'})}${p?' · '+p.n:''}</div>`,lh='',rh='';
   if(dn){const by={},S=DS.find(x=>x[0]===dn)[1];L[k].forEach(x=>S.has(x.k)&&(by[x.nm]||=[]).push(x));  // a set from another day edited today stays out
     lh=`<div class="cdh">${dn.t} ✓</div>`+Object.entries(by).map(([nm,ss])=>`<div class="cdr">${esc(nm)}<i>${esc(ss.sort((a,b)=>a.i-b.i).map(x=>`${x.w||'BW'}×${x.r}`).join(' · '))}</i></div>`).join('')}
-  else if(lift)lh=`<div class="cdh">${lopt?'Optional · ':''}${lift.t}</div><div class="cds">${lift.g} · ~${lift.min} min${k<td&&!lopt?' · nothing logged':''}</div>`+lift.sc.flatMap(c=>c.ex).map(e=>`<div class="cdr">${e.nm}<i>${e.s} × ${e.rl}${e.rh!==e.rl?'–'+e.rh:''}</i></div>`).join('')
+  else if(lift)lh=`<div class="cdh">${lopt?'Optional · ':''}${lift.t}</div><div class="cds">${lift.g} · ~${lift.min} min${k<td&&!lopt?' · nothing logged':''}</div>${nl?ne:''}`+lift.sc.flatMap(c=>c.ex).map(e=>`<div class="cdr">${e.nm}<i>${e.s} × ${e.rl}${e.rh!==e.rl?'–'+e.rh:''}</i></div>`).join('')
     +(k===td?`<button class="nc" style="margin:14px 0 0;width:100%" onclick="oW('${lift.id}')">Open workout</button>`:'');
   if(run)rh=`<div class="cdh">${lh&&!opl?(run.when||'Then')+' · ':''}${run.t} · ${mi} ${run.u}</div><div class="cds">${run.x}</div>${rr}`;
   if(race)h+=`<div class="cdh">${RCN}</div><div class="cds">${RCX}</div>${rr}`;
@@ -876,7 +934,7 @@ function dayH(k,L,td){const{p,race,lift,lopt,run,mi}=plan(k),dn=didDay(L[k]),opl
   else{const rd=p?.wk&&pgOn(k).find(d=>d.rst&&d.dw===D0(k).getDay());  // the Train tab's rest day for this weekday
     h+=`<div class="cdh" style="color:var(--tx3)">${rd?rd.t:p?.wk?'Rest':'Nothing planned'}</div>${rd?`<div class="cds">${rd.f}</div>`:''}`}
   if(!run&&!race&&rr)h+=`<div class="cds" style="margin-top:16px">A run or cardio that isn’t on the plan. For cardio, the time alone is enough.</div>`+rr;
-  return h+'</div>'}
+  return h+(nl?'':ne)+'</div>'}
 // A run's row is a lift's set row: miles (the plan's miles show until you type), the total time, and the circle
 function runR(k){const pl=plan(k),r=HL[k]||{},on=didR(k);
   return`<div class="st rr"><div class="sth"><span>Miles</span><span>Time</span><span></span></div><div class="sr ${on?'dn':''}" data-k="${k}"><input type="number" inputmode="decimal" step="0.01" placeholder="${pl.race?13.1:pl.mi||''}" value="${+r.runMi||''}" onblur="lgR(this)" onfocus="this.select()" aria-label="Miles run"><input inputmode="numeric" autocomplete="off" placeholder="min:sec" value="${+r.runMin>0?mmss(r.runMin):''}" oninput="this.value=tF(this.value)" onblur="lgR(this)" onfocus="this.select()" aria-label="Total time"><div class="sc ${on?'on':''}" onpointerdown="this.dataset.w=+didR('${k}')" onclick="lgR(this,1)"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></div></div><div class="spv">${pcT(r)}</div></div>`}

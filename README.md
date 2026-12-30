@@ -5,6 +5,7 @@ My 5-day lifting app, built around my week: Tue–Thu before work at a small wor
 - Day-by-day program with supersets, a rest timer that shows what's next, and a swap button for when a machine is taken
 - Tap to log a set; empty boxes fill with last week's numbers, and an "add weight" cue appears when you top the rep range
 - 5-week cycles (4 weeks + deload), progress history per lift, and weekly sets per muscle
+- Notes: why a set was skipped (shown the next time that lift comes up), why a day was missed and what was done instead, and one list of them all
 - Works offline; data stays in the phone's browser
 
 ## Run it

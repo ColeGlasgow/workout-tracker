@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { BlobsServer } from '@netlify/blobs/server';
 
 // Home list order. Fri (3) and Mon (7) are rest days and don't open.
 const DAY = { tue: 0, wed: 1, thu: 2, sat: 4, sun: 5, fullBody: 6 };
@@ -524,6 +525,181 @@ test('cycle 3’s lifts start on January 19, and the calendar shows them before 
     return [...nm.filter((x, i) => !x || nm.indexOf(x) !== i), ...ex.flatMap(e => e.alt || []).filter(a => nm.includes(a))].map(x => d.id + ': ' + x);
   }))).toEqual([]);
   expect(errors).toEqual([]);
+});
+
+// Notes: rf5n, apart from the sets in rf5
+const notes = page => page.evaluate(() => JSON.parse(localStorage.getItem('rf5n') || '{}'));
+const DEC30 = '2026-12-30T12:00:00', wk13 = { rf5c: '1', rf5w: '4' };  // a Wednesday in week 5 of cycle 2 (absolute week 12)
+const note = (d, r, n, u = at(d)) => ({ d, r, n, u });
+
+test('a note on a lift: one tap for why a set was skipped, and it shows next time with its date', async ({ page }) => {
+  const errors = await open(page, { store: { rf5w: '0', rf5: { '0.push.Face Pulls.0': { w: '40', r: '15', d: true, t: at('2026-10-13') } } } });
+  await day(page, DAY.tue);
+  const ex = page.locator('#e_FacePulls'), chip = ex.getByRole('button', { name: 'Machine taken' });
+  await expect(chip).toBeHidden();
+  await ex.locator('.ntp').click();
+  expect((await chip.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  await chip.click();
+  await expect(chip).toHaveClass('on');
+  await ex.locator('textarea').fill('Use the <b>long</b> rope & "sit"');
+  // Wednesday's note about Tuesday's sets carries Tuesday's date
+  expect((await notes(page))['0.push.Face Pulls']).toMatchObject({ d: '2026-10-13', r: 'Machine taken', n: 'Use the <b>long</b> rope & "sit"' });
+  expect(Object.keys(await saved(page))).toEqual(['0.push.Face Pulls.0']);
+  await back(page);
+  await day(page, DAY.tue);
+  await expect(ex.locator('textarea')).toHaveValue('Use the <b>long</b> rope & "sit"');  // this week's note opens with the card
+  await expect(ex.locator('.ntl')).toHaveCount(0);
+  await back(page);
+  await day(page, DAY.thu);                                // Thursday's face pulls keep their own history
+  await expect(ex.locator('.ntl')).toHaveCount(0);
+  await back(page);
+  await page.locator('.si').nth(2).click();                // two weeks on: the last note, however many weeks back
+  await day(page, DAY.tue);
+  await expect(ex.locator('.ntl')).toHaveText('Last note · Oct 13Skipped a set: Machine taken\nUse the <b>long</b> rope & "sit"');
+  await expect(ex.locator('.ntl b')).toHaveCount(1);       // the text is escaped, not rendered
+  await expect(ex.locator('textarea')).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+test('a swapped-in lift shows its own last note, not the planned lift’s', async ({ page }) => {
+  await open(page, { time: SAT, store: { rf5w: '1', rf5n: { '0.heavy.Seated Leg Curl': note('2026-10-10', '', 'Planned one'), '0.heavy.Lying Leg Curl': note('2026-10-10', '', 'Stand-in one'),
+    '0.legs.Barbell Back Squat': note('2026-10-10', '', 'Rack 2') } } });
+  await day(page, DAY.sat);
+  await expect(page.locator('#e_BarbellBackSquat .ntl')).toContainText('Rack 2');  // stored under another day, like its sets
+  await expect(page.locator('#e_SeatedLegCurl .ntl')).toContainText('Planned one');
+  await page.locator('#e_SeatedLegCurl .swb', { hasText: 'Swap' }).click();
+  await page.locator('#e_SeatedLegCurl .swl button', { hasText: 'Lying Leg Curl' }).click();
+  await expect(page.locator('#e_LyingLegCurl .ntl')).toContainText('Stand-in one');
+  await page.locator('#e_LyingLegCurl .ntp').click();
+  await page.locator('#e_LyingLegCurl textarea').fill('New');
+  expect(Object.keys(await notes(page))).toContain('1.heavy.Lying Leg Curl');
+});
+
+test('a missed session takes a reason and what was done instead, and still isn’t done', async ({ page }) => {
+  const errors = await open(page, { time: DEC30, store: wk13 });
+  await tab(page, 3);
+  const cell = d => page.locator('#calB .cd').nth(d - 1), detail = page.locator('.cdd');
+  await expect(cell(23)).toHaveClass(/\bms\b/);
+  await cell(23).click();
+  await expect(detail).toContainText('Missed it? Tap why');
+  await detail.getByRole('button', { name: 'Weather / travel' }).click();
+  await detail.locator('textarea').fill('Push-ups at home');
+  await expect(cell(23)).toHaveText('23Lg ✎');
+  await expect(cell(23)).not.toHaveClass(/\bms\b/);
+  await expect(cell(16)).toHaveClass(/\bms\b/);            // missed with no reason: as before
+  expect(await notes(page)).toEqual({ '2026-12-23': { d: '2026-12-23', r: 'Weather / travel', n: 'Push-ups at home', u: Date.parse(DEC30) + 1 } });
+  await page.reload();
+  await tab(page, 3);
+  await cell(23).click();
+  await expect(detail.locator('textarea')).toHaveValue('Push-ups at home');
+  await expect(detail).toContainText('nothing logged');
+  await cell(25).click();                                  // a rest day and a day to come have nothing to explain
+  await expect(detail.locator('textarea')).toHaveCount(0);
+  await cell(31).click();
+  await expect(detail.locator('textarea')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('notes never count as sets or move the week on', async ({ page }) => {
+  const rf5n = { '1.push.Incline DB Press': note('2026-10-06', 'Too tired', 'x'), '2026-10-07': note('2026-10-07', 'Sick', '') };
+  const look = async () => {
+    const out = [await page.locator('.si.on').textContent(), await page.locator('#dyL').textContent()];
+    await tab(page, 1);
+    out.push(await page.locator('#dshB').textContent());
+    return [...out, await page.evaluate(() => JSON.stringify([tgt('push', PG[0].sc[0].ex[0], 0), hist('push', 'Incline DB Press'), logBy()]))];
+  };
+  await open(page, { store: lastWeek });
+  const without = await look();
+  await page.evaluate(n => localStorage.setItem('rf5n', JSON.stringify(n)), rf5n);
+  await page.reload();
+  expect(await look()).toEqual(without);
+});
+
+test('all notes in one place, newest first, with edit and delete', async ({ page }) => {
+  await open(page, { time: DEC30, store: { ...wk13, rf5n: { '11.push.Face Pulls': note('2026-12-22', '', 'Older'), '2026-12-23': note('2026-12-23', 'Busy', ''),
+    '12.push.Seated Cable Row': note('2026-12-29', 'Out of time', 'Newest'), '10.push.Dips': { d: '2026-12-15', x: 1, u: 5 } } } });
+  await day(page, DAY.tue);
+  await page.evaluate(() => { document.querySelector('#v_wo').scrollTop = 600 });
+  await back(page);
+  await page.getByRole('button', { name: 'Notes · 3' }).click();
+  expect(await page.evaluate(() => document.querySelector('#v_wo').scrollTop)).toBe(0);  // not where the workout was left
+  const card = page.locator('#woB .ex');
+  await expect(card.locator('.exn')).toHaveText(['Seated Cable Row', 'Missed · Legs', 'Face Pulls']);
+  await expect(card.nth(0)).toContainText('Tue, Dec 29');
+  await card.nth(2).getByRole('button', { name: 'Edit' }).click();
+  await card.nth(2).locator('textarea').fill('Edited');
+  await expect(card.nth(2).locator('.ntl')).toHaveText('Edited');
+  page.once('dialog', d => d.dismiss());
+  await card.nth(0).getByRole('button', { name: 'Delete' }).click();
+  await expect(card).toHaveCount(3);
+  page.once('dialog', d => d.accept());
+  await card.nth(0).getByRole('button', { name: 'Delete' }).click();
+  await expect(card.locator('.exn')).toHaveText(['Missed · Legs', 'Face Pulls']);
+  const n = await notes(page);
+  expect(n['12.push.Seated Cable Row']).toEqual({ d: '2026-12-29', x: 1, u: expect.any(Number) });  // no text left behind
+  expect(n['11.push.Face Pulls']).toMatchObject({ d: '2026-12-22', n: 'Edited' });
+  await back(page);
+  await expect(page.locator('#ntH')).toHaveText('Notes · 2');
+});
+
+test('notes sync with the drop box: the newest edit wins, a deleted note stays deleted, and sets are untouched', async ({ page }) => {
+  const puts = [], set = { w: '60', r: '10', d: true, t: at('2026-10-13') };
+  const cloud = { data: { '0.push.Incline DB Press.0': set }, cw: 0, cyc: 0, notes: {
+    '0.push.Dips': note('2026-10-13', '', 'back again', 100), '0.push.Face Pulls': note('2026-10-13', '', 'newer', 300),
+    '2026-10-07': note('2026-10-07', 'Sick', '', 100), '0.push.Lateral Raises': { d: '2026-10-13', x: 1, u: 300 },
+    'bad key': note('2026-10-13', '', 'no', 1), '0.push.Row': { d: '<img>', n: 'no', u: 1 }, '0.push.Fly': { d: '2026-10-13', r: { a: 1 }, n: '<img src=x onerror=alert(1)>', u: 1 } } };
+  await page.route('**/api/health', r => r.fulfill({ json: {} }));
+  await page.route('**/api/log', r => { const put = r.request().method() === 'PUT'; if (put) puts.push(r.request().postDataJSON()); r.fulfill({ json: put ? { saved: true } : cloud }) });
+  await open(page, { install: true, store: { rf5k: 'test-key-0123456789abcdef', rf5: { '0.push.Incline DB Press.1': set }, rf5n: {
+    '0.push.Dips': { d: '2026-10-13', x: 1, u: 200 }, '0.push.Face Pulls': note('2026-10-13', '', 'older', 200),
+    '0.push.Lateral Raises': note('2026-10-13', '', 'deleted elsewhere', 200), '0.push.Seated Cable Row': note('2026-10-13', '', 'phone only', 200) } } });
+  await expect.poll(async () => Object.keys(await saved(page)).length).toBe(2);
+  const want = { '0.push.Dips': { d: '2026-10-13', x: 1, u: 200 }, '0.push.Face Pulls': note('2026-10-13', '', 'newer', 300),
+    '2026-10-07': note('2026-10-07', 'Sick', '', 100), '0.push.Lateral Raises': { d: '2026-10-13', x: 1, u: 300 },
+    '0.push.Seated Cable Row': note('2026-10-13', '', 'phone only', 200), '0.push.Fly': note('2026-10-13', '', '<img src=x onerror=alert(1)>', 1) };
+  await expect.poll(() => notes(page)).toEqual(want);
+  await page.clock.runFor(2500);
+  await expect.poll(() => puts.length).toBeGreaterThan(0);
+  expect(puts.at(-1).notes).toEqual(want);
+  expect(Object.keys(puts.at(-1).data)).toHaveLength(2);
+  await page.locator('#ntH button').click();
+  await expect(page.locator('#woB img')).toHaveCount(0);
+});
+
+test('the backup file carries notes, an old one without them still restores, and reset clears both', async ({ page }) => {
+  await open(page, { store: { ...lastWeek, rf5n: { '0.push.Dips': note('2026-10-06', '', 'Kept') } } });
+  await tab(page, 2);
+  const file = await page.evaluate(async () => { let f; navigator.canShare = () => true; navigator.share = async x => { f = x.files[0] }; await bkS(); return f.text() });
+  const restore = text => page.locator('input[type=file]').setInputFiles({ name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(text) });
+  page.on('dialog', d => d.accept());
+  await page.getByRole('button', { name: 'Reset All Data' }).click();
+  expect([await saved(page), await notes(page)]).toEqual([{}, {}]);
+  await restore(file);
+  await expect(page.locator('#toast')).toHaveText('Restored 4 sets and 1 note');
+  expect([await saved(page), await notes(page)]).toEqual([lastWeek.rf5, { '0.push.Dips': note('2026-10-06', '', 'Kept') }]);
+  await restore(JSON.stringify({ data: { '0.pull.Dips.0': { w: '', r: '9', d: true } } }));
+  await expect(page.locator('#toast')).toHaveText('Restored 1 sets');
+  expect(Object.keys(await notes(page))).toHaveLength(1);
+});
+
+test('the api keeps saved notes when an older page backs up without them', async ({}, info) => {
+  // the real function against Netlify's local blob store
+  const srv = new BlobsServer({ directory: info.outputPath('blobs'), token: 't' }), { port } = await srv.start();
+  globalThis.netlifyBlobsContext = Buffer.from(JSON.stringify({ edgeURL: `http://localhost:${port}`, uncachedEdgeURL: `http://localhost:${port}`, token: 't', siteID: 's' })).toString('base64');
+  const KEY = 'test-key-0123456789abcdef';
+  globalThis.Netlify = { env: { get: () => KEY } };
+  try {
+    const api = (await import('../netlify/functions/api.mjs')).default;
+    const call = async (method, body) => (await api(new Request('http://x/api/log', { method, headers: { 'x-lift-key': KEY }, body: body && JSON.stringify(body) }))).json();
+    const data = { '0.push.Dips.0': { w: '', r: '9', d: true } }, n = { '0.push.Dips': note('2026-10-06', '', 'Kept') };
+    await call('PUT', { data, cw: 0, cyc: 0 });            // the old page, before any notes
+    expect(await call('GET')).toEqual({ saved: expect.any(String), data, cw: 0, cyc: 0 });
+    await call('PUT', { data, cw: 0, cyc: 0, notes: n });
+    await call('PUT', { data, cw: 1, cyc: 0 });            // the old page again
+    expect(await call('GET')).toMatchObject({ data, cw: 1, notes: n });
+    await call('PUT', { data, cw: 1, cyc: 0, notes: {} });
+    expect((await call('GET')).notes).toEqual({});
+  } finally { await srv.stop(); delete globalThis.netlifyBlobsContext }
 });
 
 test.describe('offline', () => {

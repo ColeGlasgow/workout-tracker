@@ -5,7 +5,7 @@ import { timingSafeEqual } from 'node:crypto';
 //   POST /api/health {date, sleep, weight, rhr, hrv, steps}  from the iPhone Shortcut (Apple Health, fed by Garmin)
 //                    {date, runMi, runMin}                      a run logged in the app; 0 takes that number back off
 //   GET  /api/health                                           the app reads them by date
-//   GET  /api/log, PUT /api/log {data, cw, cyc}                automatic cloud copy of the workout log
+//   GET  /api/log, PUT /api/log {data, cw, cyc, notes}         automatic cloud copy of the workout log
 const json = (body, status = 200) => Response.json(body, { status });
 
 function keyOk(got) {
@@ -57,8 +57,10 @@ export default async req => {
     let b;
     try { b = JSON.parse(text) } catch { return json({ error: 'Not JSON' }, 400) }
     if (!b?.data || typeof b.data !== 'object') return json({ error: 'Send {data, cw, cyc}' }, 400);
-    // the app sanitizes every set again when it merges this back in
-    await store.setJSON('log', { saved: new Date().toISOString(), data: b.data, cw: b.cw, cyc: b.cyc });
+    // a page from before notes sends none: keep the ones already here
+    const notes = b.notes && typeof b.notes === 'object' ? b.notes : (await store.get('log', { type: 'json' }))?.notes;
+    // the app sanitizes every set and note again when it merges this back in
+    await store.setJSON('log', { saved: new Date().toISOString(), data: b.data, cw: b.cw, cyc: b.cyc, notes });
     return json({ saved: true });
   }
 
