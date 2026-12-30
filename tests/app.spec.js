@@ -85,7 +85,7 @@ test('typing alone never logs a set; tapping the circle logs the target', async 
   await r.locator('.sc').click();
   await expect(r).toHaveClass(/\bdn\b/);
   await expect(lb).toHaveValue('65');  // last week's best 60×11 is past the top of 6-10, so up a step
-  await expect(reps).toHaveValue('8');  // the top target is 9; set 1 was a rep under the best set last week, so it aims a rep lower
+  await expect(reps).toHaveValue('8');  // the bottom of 8-10
   expect((await saved(page))['1.push.Incline DB Press.0']).toMatchObject({ w: '65', r: '8', d: true });
 });
 
@@ -111,14 +111,14 @@ test('targets come from last time’s best set, one rep better', async ({ page }
   const set = (lift, i, w, r) => [`0.${lift}.${i}`, { w, r, d: true }];
   await open(page, { store: { rf5w: '1', rf5: Object.fromEntries([
     set('push.Incline DB Press', 0, '60', '10'),   // best: 60 would be 11, past the top → 65 × 8
-    set('push.Incline DB Press', 1, '60', '8'),    // two reps down on set 2 last time → set 2 on aim two lower: 65 × 6
+    set('push.Incline DB Press', 1, '60', '8'),    // two reps down on set 2 last time → set 2 on aim two lower, but a step up starts at the bottom of 8-10: 65 × 8
     set('push.Incline DB Press', 2, '60', '135'),  // a weight typed into the reps box: ignored
     set('push.Seated Cable Row', 0, '100', '9'),   // in range → same weight, one more rep
-    set('push.Lateral Raises', 0, '20', '20'),     // top of 12-20 → 25; Epley says 11 but a step up starts at 12
-    set('push.Machine Chest Press', 0, '150', '6'),  // under the bottom of 10-15 → 140 × 10
+    set('push.Face Pulls', 0, '20', '20'),         // top of 12-20 → 25; Epley says 11 but a step up starts at 12
+    set('push.Cable Flyes (Low→High)', 0, '20', '30'),  // far past the top of 12-15: still only one step, 25
     set('pull.Weighted Pull-Ups', 0, '25', '10'),  // 197 lb bodyweight + 25 → +30 × 10
     set('legs.Smith Squat', 0, '235', '12'),       // the work-gym Smith loads in 10s → 245, not 240
-    set('pull.Dips', 0, '', '12'),                 // bodyweight: one more rep
+    set('pull.Dips', 0, '', '12'),                 // the top of 8-12 at bodyweight → 5 lb on the belt
     set('pull.Dips', 1, '', '10')]) } });
   const want = async (lift, i, lb, reps) => {
     const [w, r] = [0, 1].map(n => row(page, lift, i).locator('input').nth(n));
@@ -126,17 +126,17 @@ test('targets come from last time’s best set, one rep better', async ({ page }
     await expect(r).toHaveAttribute('placeholder', reps);
   };
   await day(page, DAY.tue);
-  for (const [i, reps] of [[0, '8'], [1, '6'], [2, '6'], [3, '6']]) await want('Incline DB Press', i, '65', reps);
+  for (const [i, reps] of [[0, '8'], [1, '8'], [2, '8'], [3, '8']]) await want('Incline DB Press', i, '65', reps);
   await expect(page.locator('#p_InclineDBPress_0')).toHaveText('prev 60 × 10 · target 65 × 8 (+5 lb)');
-  await expect(page.locator('#p_InclineDBPress_2')).toHaveText('target 65 × 6 (+5 lb)');
+  await expect(page.locator('#p_InclineDBPress_2')).toHaveText('target 65 × 8 (+5 lb)');
   await want('Seated Cable Row', 0, '100', '10');
-  await want('Lateral Raises', 0, '25', '12');
-  await want('Machine Chest Press', 0, '140', '10');
+  await want('Face Pulls', 0, '25', '12');
+  await want('Cable Flyes (Low→High)', 0, '25', '15');
   await want('Weighted Pull-Ups', 0, '30', '10');
   await back(page);
   await day(page, DAY.thu);
-  await want('Dips', 0, 'BW', '13');
-  await want('Dips', 1, 'BW', '11');
+  await want('Dips', 0, '5', '12');
+  await want('Dips', 1, '5', '10');
   await back(page);
   await day(page, DAY.wed);
   await want('Smith Squat', 0, '245', '11');
@@ -153,7 +153,7 @@ test('targets follow the sets you just did', async ({ page }) => {
   await want(1, '70', '8');
   await expect(page.locator('#p_InclineDBPress_1')).toHaveText('prev 60 × 10 · target 70 × 8 (+10 lb)');
   await log(page, 'Incline DB Press', 1, 70, 4);  // too heavy: 4 reps
-  await want(2, '65', '7');
+  await want(2, '60', '10');
 });
 
 test('warm-ups ramp up to set 1 with the plates for each side', async ({ page }) => {
@@ -207,13 +207,114 @@ test('the add-weight cue shows only when a target goes up', async ({ page }) => 
   await expect(page.locator('#e_WeightedPullUps .exp.up')).toHaveCount(0);
 });
 
-test('hang cleans hold last time’s weight instead of climbing', async ({ page }) => {
+test('hang cleans build up to last time’s top sets, and a light first set doesn’t pull the rest down', async ({ page }) => {
   const set = (i, w) => [`0.heavy.Hang Clean (Technique).${i}`, { w, r: '3', d: true }];
-  await open(page, { time: SAT, store: { rf5w: '1', rf5: Object.fromEntries([set(0, '135'), set(1, '145'), set(2, '145')]) } });
+  await open(page, { time: SAT, store: { rf5w: '1', rf5: Object.fromEntries([155, 175, 185, 205, 210].map((w, i) => set(i, String(w)))) } });
   await day(page, DAY.sat);
-  for (const i of [0, 4]) await expect(row(page, 'Hang Clean (Technique)', i).locator('input').first()).toHaveAttribute('placeholder', '145');
+  const want = async ws => { for (const [i, w] of ws) await expect(row(page, 'Hang Clean (Technique)', i).locator('input').first()).toHaveAttribute('placeholder', w) };
+  await want([[0, '155'], [1, '175'], [2, '190'], [3, '205'], [4, '210']]);
   await expect(page.locator('#e_HangCleanTechnique .exp.up')).toHaveCount(0);
+  await log(page, 'Hang Clean (Technique)', 0, 135, 3);
+  await want([[1, '175'], [2, '190'], [3, '205'], [4, '210']]);
+  await log(page, 'Hang Clean (Technique)', 2, 190, 3);
+  await expect(page.locator('#tT')).toHaveText('2:00');  // longer rest before the top sets
 });
+
+test('Hold keeps the weight; a pain note holds it by itself; tapping it off lets it go up', async ({ page }) => {
+  const s = (k, w, r) => [k, { w, r, d: true, t: at('2026-10-07') }];
+  await open(page, { store: { rf5w: '1', rf5n: { '0.push.Seated Cable Row': { d: '2026-10-07', r: 'Elbow pain', n: '', u: 1 } }, rf5: Object.fromEntries([
+    s('0.push.Seated Cable Row.0', '100', '12'), s('0.push.Face Pulls.0', '50', '20'), s('0.push.Face Pulls.1', '45', '15'),
+    s('0.push.Cable Lateral Raise.0', '15', '20')]) } });
+  await day(page, DAY.tue);
+  const ex = id => page.locator('#e_' + id), ph = async (lift, i, w, r) => {
+    const x = row(page, lift, i).locator('input');
+    await expect(x.nth(0)).toHaveAttribute('placeholder', w); await expect(x.nth(1)).toHaveAttribute('placeholder', r);
+  };
+  await ph('Seated Cable Row', 0, '100', '12');
+  await ex('SeatedCableRow').getByText('Holding · pain').click();
+  await ph('Seated Cable Row', 0, '105', '11');
+  await ph('Face Pulls', 0, '55', '16');
+  await ph('Face Pulls', 1, '45', '16');                      // a lighter second set builds on itself
+  await ex('FacePulls').getByText('Hold', { exact: true }).click();
+  await ph('Face Pulls', 0, '50', '20');
+  await ph('Cable Lateral Raise', 0, '15', '20');             // held by the program
+  await page.reload();
+  await day(page, DAY.tue);
+  await expect(ex('FacePulls').locator('.hdo')).toHaveText('Holding');
+  await ex('CableLateralRaise').locator('.hdo').click();
+  await ph('Cable Lateral Raise', 0, '17.5', '14');           // cables step 2.5 lb
+});
+
+test('reps alone log a set at the target weight, and the weight can still be corrected', async ({ page }) => {
+  await open(page, { store: lastWeek });
+  await day(page, DAY.tue);
+  const r = row(page, 'Incline DB Press', 0), [lb, reps] = [r.locator('input').nth(0), r.locator('input').nth(1)];
+  await reps.fill('9'); await reps.blur();
+  await expect(r).toHaveClass(/\bdn\b/);
+  await expect(lb).toHaveValue('65');
+  await lb.fill('70'); await lb.blur();
+  expect((await saved(page))['1.push.Incline DB Press.0']).toMatchObject({ w: '70', r: '9', d: true });
+});
+
+test('dips keep their bodyweight sessions in History once the belt goes on', async ({ page }) => {
+  await open(page, { store: { rf5w: '2', rf5: { '0.pull.Dips.0': { w: '', r: '15', d: true, t: at('2026-10-01') }, '1.pull.Dips.0': { w: '10', r: '10', d: true, t: at('2026-10-08') } } } });
+  await day(page, DAY.thu);
+  await page.locator('#e_Dips .swb', { hasText: 'History' }).click();
+  await expect(page.locator('#e_Dips .hsr')).toHaveText([/10×10/, /BW×15/]);
+  await log(page, 'Dips', 0, 10, 11);
+  await expect(row(page, 'Dips', 1).locator('input').first()).toHaveAttribute('placeholder', '10');
+});
+
+test('week 7 rolls straight into the next cycle, and a tapped deload still waits for its own sets', async ({ page }) => {
+  await open(page, { store: { rf5w: '6', rf5: { '6.push.Face Pulls.0': { w: '50', r: '15', d: true, t: at('2026-10-11') } } } });
+  await expect(page.locator('.si.on')).toHaveText('W1');
+  await expect(page.locator('#v_home .hd-s')).toHaveText("Cole's Training · Cycle 2");
+  await day(page, DAY.tue);
+  await expect(row(page, 'Face Pulls', 0).locator('input').first()).toHaveAttribute('placeholder', '50');  // reaches past the empty deload week
+});
+
+test('lifts logged under the wrong name move to the right one, only where they belong', async ({ page }) => {
+  const s = w => ({ w, r: '15', d: true, t: at('2026-12-29') });
+  await open(page, { time: '2026-12-30T12:00:00', store: { rf5c: '1', rf5w: '4', rf5: { '5.full.Lateral Raises.0': s('30'), '10.full.Lateral Raises.0': s('10'),
+    '8.push.Lateral Raises.0': s('30'), '12.push.Lateral Raises.0': s('30'), '10.heavy.Lateral Raises.0': s('30'), '12.pull.Hanging Leg Raises.0': s('10'),
+    '1.pull.Hanging Leg Raises.0': s('0'), '12.push.Machine Chest Press.0': s('145') } } });
+  expect(Object.keys(await saved(page)).sort()).toEqual(['1.pull.Hanging Leg Raises.0', '10.full.Cable Lateral Raise.0', '10.heavy.Lateral Raises.0', '12.pull.Decline Sit-Up.0',
+    '12.push.Cable Lateral Raise.0', '12.push.Machine Chest Press.0', '5.full.Lateral Raises.0', '8.push.Lateral Raises.0']);
+  await day(page, DAY.tue);
+  await expect(row(page, 'Machine Chest Press', 0)).toHaveClass(/\bdn\b/);  // this week was done on the machine
+  await back(page);
+  await page.locator('.si').nth(5).click();
+  await day(page, DAY.tue);
+  await expect(page.locator('#e_CableFlyesLowHigh')).toBeVisible();
+});
+
+test('body fat logs with the weight, and its first reading restarts the weight trend', async ({ page }) => {
+  const posts = [];
+  await page.route('**/api/health', r => { if (r.request().method() === 'POST') posts.push(r.request().postDataJSON()); r.fulfill({ json: {} }) });
+  await page.route('**/api/log', r => r.fulfill({ json: {} }));
+  const rf5h = Object.fromEntries(['09-15', '09-22', '09-29', '10-06'].map((d, i) => ['2026-' + d, { weight: 196 + i }]));
+  await open(page, { store: { rf5h, rf5k: 'test-key-0123456789abcdef' } });
+  await tab(page, 1);
+  const card = page.locator('.gc', { hasText: 'Body ·' });
+  await expect(card).toContainText('+4.3');
+  await page.locator('#wIn').fill('203.4');
+  await page.locator('#bIn').fill('14.2');
+  await card.getByRole('button', { name: 'Log' }).click();
+  await expect(card).toContainText('14.2%');
+  await expect(card).toContainText('3 more weekly weigh-ins');
+  expect(posts.at(-1)).toEqual({ date: '2026-10-14', weight: 203.4, bodyFat: 14.2 });
+});
+
+test('the run season drops the winter work and cuts leg sets, and race week’s Sunday has no legs', async ({ page }) => {
+  await open(page, { time: '2027-03-17T12:00:00' });
+  const P = await page.evaluate(() => ({ names: PG.filter(d => d.sc).flatMap(d => d.sc.flatMap(s => s.ex)).map(e => e.nm), legs: PG.find(d => d.id === 'legs').sc.flatMap(s => s.ex).map(e => e.s), last: plan('2027-05-30').lift.id }));
+  for (const nm of ['Jump Rope', 'SkiErg Intervals', '4×4 Intervals', 'Sled Push', 'Farmer’s Carry']) expect(P.names).not.toContain(nm);
+  expect(P.legs).toEqual([2, 2, 2, 2, 3]);
+  expect(P.last).toBe('full');
+  await tab(page, 1);
+  await expect(page.locator('.rbl')).toHaveText('0 / 69 sets');  // only the days this week holds
+});
+
 
 test('the rest timer alternates superset partners and keeps real time', async ({ page }) => {
   await open(page, { install: true });
@@ -506,7 +607,7 @@ test('cycle 3’s lifts start on January 19, and the calendar shows them before 
   await page.clock.setFixedTime(new Date('2027-01-19T06:00:00'));
   await page.reload();
   await day(page, DAY.wed);
-  await expect(lifts).toHaveText(['Jump Rope', 'Bulgarian Split Squat', 'Single-Leg DB RDL', 'Single-Leg DB Calf Raise', 'Leg Curl', 'Leg Extension', 'Hanging Leg Raises']);
+  await expect(lifts).toHaveText(['Jump Rope', 'Bulgarian Split Squat', 'Single-Leg DB RDL', 'Single-Leg DB Calf Raise', 'Leg Curl', 'Leg Extension', 'Decline Sit-Up']);
   await expect(page.locator('#woB')).not.toContainText('Nordic');
   await back(page);
   await day(page, DAY.thu);

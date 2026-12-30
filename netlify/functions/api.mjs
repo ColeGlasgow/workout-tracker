@@ -2,7 +2,7 @@ import { getStore } from '@netlify/blobs';
 import { timingSafeEqual } from 'node:crypto';
 
 // Reforged's drop box. Every request needs the x-lift-key header to match LIFT_KEY.
-//   POST /api/health {date, sleep, weight, rhr, hrv, steps}  from the iPhone Shortcut (Apple Health, fed by Garmin)
+//   POST /api/health {date, sleep, weight, bodyFat, rhr, hrv, steps}  from the iPhone Shortcut (Apple Health, fed by Garmin)
 //                    {date, runMi, runMin}                      a run logged in the app; 0 takes that number back off
 //   GET  /api/health                                           the app reads them by date
 //   GET  /api/log, PUT /api/log {data, cw, cyc, notes}         automatic cloud copy of the workout log
@@ -35,13 +35,13 @@ export default async req => {
     const b = await req.json().catch(() => ({}));
     if (!/^\d{4}-\d{2}-\d{2}$/.test(b.date)) return json({ error: 'Send date as YYYY-MM-DD', got: b }, 400);
     const got = {
-      sleep: hours(b.sleep), weight: inRange(b.weight, 50, 600, 1), rhr: inRange(b.rhr, 25, 150),
+      sleep: hours(b.sleep), weight: inRange(b.weight, 50, 600, 1), bodyFat: inRange(b.bodyFat, 3, 60, 1), rhr: inRange(b.rhr, 25, 150),
       hrv: inRange(b.hrv, 5, 300), steps: inRange(b.steps, 1, 150000),
       runMi: inRange(b.runMi, 0.01, 100, 2), runMin: inRange(b.runMin, 0.01, 1000, 2),
     };
     for (const k in got) if (got[k] === undefined) delete got[k];
     const off = ['runMi', 'runMin'].filter(k => b[k] === 0);
-    if (!Object.keys(got).length && !off.length) return json({ error: 'Send at least one of sleep (hours), weight (lb), rhr, hrv, steps, runMi, runMin', got: b }, 400);
+    if (!Object.keys(got).length && !off.length) return json({ error: 'Send at least one of sleep (hours), weight (lb), bodyFat (%), rhr, hrv, steps, runMi, runMin', got: b }, 400);
     all[b.date] = { ...all[b.date], ...got };
     for (const k of off) delete all[b.date][k];
     const keep = Object.keys(all).sort().slice(-400);  // about 13 months
